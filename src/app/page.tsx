@@ -10,6 +10,7 @@ import { BiomeIndicator } from '@/components/biome-indicator';
 import { BiomeNavigation } from '@/components/biome-navigation';
 import { PlaygroundActions } from '@/components/playground-actions';
 import { StateChip } from '@/components/state-chip';
+import { InteractivePlayground } from '@/components/interactive-playground';
 
 export default function Home() {
   // Initialize state from URL params or generate new
@@ -101,12 +102,11 @@ export default function Home() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               {/* Title */}
               <div 
+                className={animated && theme.animations.microinteractions?.load ? 'animate-fade-in' : ''}
                 style={{
-                  opacity: animated && theme.animations.microinteractions?.load ? 0 : 1,
-                  animation: animated && theme.animations.microinteractions?.load
-                    ? `fadeIn ${theme.motion.duration.normal}ms ${theme.motion.easing.enter} forwards`
-                    : 'none',
-                }}
+                  '--animation-duration': `${theme.motion.duration.normal}ms`,
+                  '--animation-easing': theme.motion.easing.enter,
+                } as React.CSSProperties}
               >
                 <h1 
                   className="text-2xl sm:text-3xl font-bold mb-1"
@@ -151,9 +151,9 @@ export default function Home() {
                 />
               </div>
 
-              {/* Biome Content Area - Placeholder for future biome-specific content */}
+              {/* Interactive Playground - Biome-specific physics and interactions */}
               <div 
-                className="w-full min-h-[400px] sm:min-h-[500px] rounded-lg border-2 border-dashed flex items-center justify-center p-8"
+                className="w-full rounded-lg border-2 p-4 sm:p-6"
                 style={{ 
                   borderColor: `${theme.primaryColor}40`,
                   backgroundColor: `${theme.surfaceColor || theme.backgroundColor}`,
@@ -162,18 +162,7 @@ export default function Home() {
                     : 'none',
                 }}
               >
-                <div className="text-center max-w-md">
-                  <p className="text-lg sm:text-xl font-medium mb-2 opacity-80">
-                    {activeBiome.name} Playground
-                  </p>
-                  <p className="text-sm sm:text-base opacity-60">
-                    Biome-specific content will appear here
-                  </p>
-                  <div className="mt-4 text-xs sm:text-sm opacity-50 space-y-1">
-                    <p><strong>Layout:</strong> {activeBiome.layout.type}</p>
-                    <p><strong>Interactions:</strong> {activeBiome.interactions.onClick || 'none'}</p>
-                  </div>
-                </div>
+                <InteractivePlayground biome={activeBiome} elementCount={6} />
               </div>
             </div>
           </div>

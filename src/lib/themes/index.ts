@@ -6,6 +6,7 @@
  * visual states without directly manipulating styles.
  */
 
+import React from 'react';
 import type { ThemeConfig } from '@/lib/biomes/types';
 
 /**

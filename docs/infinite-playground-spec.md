@@ -31,8 +31,10 @@ Biomes are **pluggable**—new biomes can be added through configuration without
 
 **Interaction Style**:
 - Click/tap to create or modify grid cells
-- Drag to rearrange elements within grid constraints
-- Hover reveals grid structure
+- Drag to rearrange elements within grid constraints (snaps to grid)
+- Hover reveals grid structure with subtle scale and reveal effects
+- Scroll creates parallax distortion
+- Sticky behavior keeps elements aligned to grid
 - Smooth, predictable animations
 
 **Mutation Rules**:
@@ -58,6 +60,8 @@ Biomes are **pluggable**—new biomes can be added through configuration without
 - Elements are attracted/repelled by cursor
 - Swipe gestures create flow patterns
 - Physics-based movement with momentum
+- Scroll creates warp distortion (rotation and scale effects)
+- Floaty behavior: elements drift and float with random direction
 
 **Mutation Rules**:
 - Flow direction changes with each visit (clockwise/counterclockwise)
@@ -82,6 +86,10 @@ Biomes are **pluggable**—new biomes can be added through configuration without
 - Elements fade in/out over time
 - Minimal, subtle interactions
 - Focus on presence/absence
+- Hover creates subtle pulse effect
+- Scroll creates glitch distortion (random perturbations)
+- Gravity: elements have slight downward pull
+- Glitchy behavior: subtle random position perturbations
 
 **Mutation Rules**:
 - Element count varies with each visit (1-5 elements)
@@ -130,6 +138,60 @@ The system maintains a **BiomeRegistry** that:
 - Biomes are defined in separate config files/modules
 - Core system imports and registers biomes
 - New biomes can be added by creating a new config file and registering it
+
+---
+
+## Theme System
+
+The theme system provides a comprehensive way to define visual identity, typography, motion, and animations for each biome. This allows biomes to be visually distinct while sharing common visual primitives.
+
+### Theme Configuration Structure
+
+Each biome's `ThemeConfig` includes:
+
+1. **Colors**: Primary, secondary, accent, background, text, border, and surface colors
+2. **Typography**: Font families, sizes, weights, letter spacing, and line heights
+3. **Motion Profile**: Animation durations, easing functions, and stagger delays
+4. **Animation Settings**: Enable/disable animations, background effects, and microinteractions
+
+### Visual Primitives
+
+The system provides reusable visual primitive components that respect biome themes:
+
+- **ThemedBackground**: Applies biome-specific background effects (grid patterns, gradients, etc.)
+- **ThemedText**: Typography component that respects biome font settings
+- **ThemedButton**: Button component with biome-specific styling and microinteractions
+
+### Theme Utilities
+
+The theme system provides utilities for:
+
+- Generating CSS custom properties from theme configs
+- Checking if animations should be enabled (respects `prefers-reduced-motion`)
+- Getting transition strings optimized for transform/opacity
+- Applying visual states (hover, active, focus, etc.) without direct style manipulation
+
+This allows the Interactions & Physics agent to trigger visual states through a clean interface without directly manipulating styles.
+
+### Biome-Specific Visual Characteristics
+
+**The Grid**:
+- Clean, geometric typography (system fonts)
+- Fast, precise animations (150-400ms)
+- Subtle grid pattern background
+- Light color palette with high contrast
+
+**The Flow**:
+- Fluid, organic typography (Inter/Poppins)
+- Slower, bouncy animations (200-600ms)
+- Gradient flow background effects
+- Dark background with vibrant accent colors
+
+**The Void**:
+- Minimal, spacious typography (Helvetica)
+- Very slow, smooth animations (300-1000ms)
+- Static dark background
+- Monochromatic color palette
 
 ---
 

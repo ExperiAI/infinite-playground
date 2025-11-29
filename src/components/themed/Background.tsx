@@ -7,7 +7,7 @@
 
 'use client';
 
-import { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { ThemeConfig } from '@/lib/biomes/types';
 import { shouldAnimate } from '@/lib/themes';
 

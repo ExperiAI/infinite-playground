@@ -1,0 +1,353 @@
+/**
+ * React Hooks for Biome Interactions
+ * 
+ * Provides hooks for applying biome-specific physics and interactions.
+ */
+
+import { useState, useEffect, useRef, useCallback } from 'react';
+import type { Biome } from '@/lib/biomes/types';
+import {
+  applyHoverBehavior,
+  getInitialHoverState,
+  getHoverTransition,
+  type HoverState,
+} from './hover';
+import {
+  applyDragConstraints,
+  applyThrowPhysics,
+  getInitialDragState,
+  calculateVelocity,
+  type DragState,
+  type DragConstraints,
+} from './drag';
+import {
+  applyScrollDistortion,
+  getInitialScrollState,
+  getScrollTransform,
+  type ScrollState,
+} from './scroll';
+import {
+  applyGravity,
+  applySticky,
+  applyFloaty,
+  applyGlitchy,
+  getInitialPhysicsState,
+  type PhysicsState,
+} from './physics-behavior';
+
+/**
+ * Hook for hover interactions
+ */
+export function useBiomeHover(biome: Biome | null, elementIndex: number = 0) {
+  const [hoverState, setHoverState] = useState<HoverState>(getInitialHoverState());
+  const hoverConfig = biome?.interactions.hover;
+
+  const handleMouseEnter = useCallback(() => {
+    if (hoverConfig?.enabled) {
+      setHoverState(applyHoverBehavior(hoverConfig, true));
+    }
+  }, [hoverConfig]);
+
+  const handleMouseLeave = useCallback(() => {
+    setHoverState(getInitialHoverState());
+  }, []);
+
+  const transition = hoverConfig ? getHoverTransition(hoverConfig) : 'none';
+
+  return {
+    hoverState,
+    handleMouseEnter,
+    handleMouseLeave,
+    transition,
+    style: {
+      transform: hoverState.transform,
+      opacity: hoverState.opacity,
+      transition: transition,
+    },
+  };
+}
+
+/**
+ * Hook for drag interactions
+ */
+export function useBiomeDrag(
+  biome: Biome | null,
+  constraints?: DragConstraints,
+  onDragEnd?: (x: number, y: number) => void
+) {
+  const [dragState, setDragState] = useState<DragState>(getInitialDragState());
+  const dragConfig = biome?.interactions.drag;
+  const isDraggingRef = useRef(false);
+  const animationFrameRef = useRef<number>();
+
+  const elementRef = useRef<HTMLElement | null>(null);
+  const startPosRef = useRef<{ x: number; y: number } | null>(null);
+  const dragConfigRef = useRef(dragConfig);
+  const constraintsRef = useRef(constraints);
+  const onDragEndRef = useRef(onDragEnd);
+
+  // Keep refs updated
+  useEffect(() => {
+    dragConfigRef.current = dragConfig;
+    constraintsRef.current = constraints;
+    onDragEndRef.current = onDragEnd;
+  }, [dragConfig, constraints, onDragEnd]);
+
+  const handleMouseDown = useCallback(
+    (e: React.MouseEvent) => {
+      if (!dragConfigRef.current?.enabled) return;
+      e.preventDefault();
+
+      isDraggingRef.current = true;
+      elementRef.current = e.currentTarget as HTMLElement;
+      const rect = elementRef.current.getBoundingClientRect();
+      const startX = e.clientX - rect.left;
+      const startY = e.clientY - rect.top;
+      startPosRef.current = { x: startX, y: startY };
+
+      setDragState({
+        isDragging: true,
+        x: startX,
+        y: startY,
+        velocityX: 0,
+        velocityY: 0,
+        lastX: startX,
+        lastY: startY,
+        lastTime: Date.now(),
+      });
+
+      // Set up mouse move and up listeners
+      const handleMouseMove = (e: MouseEvent) => {
+        if (!elementRef.current || !startPosRef.current || !isDraggingRef.current) return;
+
+        const rect = elementRef.current.getBoundingClientRect();
+        const newX = e.clientX - rect.left;
+        const newY = e.clientY - rect.top;
+
+        setDragState((prev) => {
+          const { velocityX, velocityY } = calculateVelocity(
+            newX,
+            newY,
+            prev.lastX,
+            prev.lastY,
+            prev.lastTime
+          );
+
+          const constrained = applyDragConstraints(
+            dragConfigRef.current,
+            newX,
+            newY,
+            constraintsRef.current
+          );
+
+          return {
+            ...prev,
+            x: constrained.x,
+            y: constrained.y,
+            velocityX,
+            velocityY,
+            lastX: constrained.x,
+            lastY: constrained.y,
+            lastTime: Date.now(),
+          };
+        });
+      };
+
+      const handleMouseUp = () => {
+        if (!isDraggingRef.current) return;
+
+        isDraggingRef.current = false;
+        setDragState((prev) => {
+          const finalState = { ...prev, isDragging: false };
+
+          if (onDragEndRef.current) {
+            onDragEndRef.current(prev.x, prev.y);
+          }
+
+          // Apply throw physics if enabled
+          if (dragConfigRef.current?.throw?.enabled) {
+            const applyThrow = () => {
+              setDragState((current) => {
+                const result = applyThrowPhysics(
+                  dragConfigRef.current,
+                  current.velocityX,
+                  current.velocityY,
+                  16 // ~60fps
+                );
+
+                if (result.isActive) {
+                  const constrained = applyDragConstraints(
+                    dragConfigRef.current,
+                    current.x + result.velocityX * 16,
+                    current.y + result.velocityY * 16,
+                    constraintsRef.current
+                  );
+
+                  animationFrameRef.current = requestAnimationFrame(applyThrow);
+
+                  return {
+                    ...current,
+                    x: constrained.x,
+                    y: constrained.y,
+                    velocityX: result.velocityX,
+                    velocityY: result.velocityY,
+                  };
+                }
+
+                return { ...current, velocityX: 0, velocityY: 0 };
+              });
+            };
+
+            animationFrameRef.current = requestAnimationFrame(applyThrow);
+          }
+
+          return finalState;
+        });
+
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+      };
+
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+    };
+  }, []);
+
+  return {
+    dragState,
+    handleMouseDown,
+    style: {
+      position: dragState.isDragging ? 'relative' : 'static',
+      left: dragState.isDragging ? `${dragState.x}px` : undefined,
+      top: dragState.isDragging ? `${dragState.y}px` : undefined,
+      cursor: dragConfig?.enabled ? (dragState.isDragging ? 'grabbing' : 'grab') : 'default',
+    },
+  };
+}
+
+/**
+ * Hook for scroll distortions
+ */
+export function useBiomeScroll(biome: Biome | null, elementIndex: number = 0) {
+  const [scrollState, setScrollState] = useState<ScrollState>(getInitialScrollState());
+  const scrollConfig = biome?.interactions.scroll;
+
+  useEffect(() => {
+    if (!scrollConfig?.enabled) return;
+
+    const handleScroll = () => {
+      const scrollY = window.scrollY || document.documentElement.scrollTop;
+      const scrollX = window.scrollX || document.documentElement.scrollLeft;
+      setScrollState(applyScrollDistortion(scrollConfig, scrollY, scrollX, elementIndex));
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll(); // Initial call
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, [scrollConfig, elementIndex]);
+
+  const transform = getScrollTransform(scrollState.distortion);
+
+  return {
+    scrollState,
+    style: {
+      transform,
+      transition: scrollConfig?.type === 'glitch' ? 'none' : 'transform 0.1s ease-out',
+    },
+  };
+}
+
+/**
+ * Hook for physics behaviors (gravity, sticky, floaty, glitchy)
+ */
+export function useBiomePhysics(
+  biome: Biome | null,
+  initialPosition: { x: number; y: number } = { x: 0, y: 0 },
+  bounds?: { width: number; height: number }
+) {
+  const [physicsState, setPhysicsState] = useState<PhysicsState>(() => ({
+    ...getInitialPhysicsState(),
+    position: initialPosition,
+  }));
+
+  const physicsConfig = biome?.interactions.physicsBehavior;
+  const animationFrameRef = useRef<number>();
+  const lastTimeRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    if (!physicsConfig) return;
+
+    const animate = () => {
+      const now = Date.now();
+      const deltaTime = now - lastTimeRef.current;
+      lastTimeRef.current = now;
+
+      setPhysicsState((prev) => {
+        let newY = prev.position.y;
+        let newX = prev.position.x;
+        let newRotation = prev.rotation;
+        let newScale = prev.scale;
+
+        // Apply gravity
+        if (physicsConfig.gravity && physicsConfig.gravity !== 'none') {
+          newY = applyGravity(physicsConfig, prev.position.y, deltaTime, bounds);
+        }
+
+        // Apply floaty
+        if (physicsConfig.floaty?.enabled) {
+          newY = applyFloaty(physicsConfig, newY, deltaTime);
+        }
+
+        // Apply glitchy
+        const glitchResult = applyGlitchy(
+          physicsConfig,
+          { x: newX, y: newY },
+          newRotation,
+          newScale,
+          now
+        );
+        newX = glitchResult.position.x;
+        newY = glitchResult.position.y;
+        newRotation = glitchResult.rotation;
+        newScale = glitchResult.scale;
+
+        return {
+          ...prev,
+          position: { x: newX, y: newY },
+          rotation: newRotation,
+          scale: newScale,
+        };
+      });
+
+      animationFrameRef.current = requestAnimationFrame(animate);
+    };
+
+    animationFrameRef.current = requestAnimationFrame(animate);
+
+    return () => {
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+    };
+  }, [physicsConfig, bounds]);
+
+  return {
+    physicsState,
+    style: {
+      transform: `translate(${physicsState.position.x}px, ${physicsState.position.y}px) rotate(${physicsState.rotation}deg) scale(${physicsState.scale})`,
+      transition: physicsConfig?.glitchy?.enabled ? 'none' : 'transform 0.1s ease-out',
+    },
+  };
+}
