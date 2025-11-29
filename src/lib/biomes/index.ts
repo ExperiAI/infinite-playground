@@ -12,7 +12,17 @@ import type { Biome, BiomeSelectionStrategy } from './types';
 biomeRegistry.registerAll(allBiomes);
 
 // Export types and interfaces
-export type { Biome, BiomeSelectionStrategy, LayoutConfig, ThemeConfig, InteractionConfig, MutationRules } from './types';
+export type { 
+  Biome, 
+  BiomeSelectionStrategy, 
+  LayoutConfig, 
+  ThemeConfig, 
+  TypographyConfig,
+  MotionProfile,
+  AnimationConfig,
+  InteractionConfig, 
+  MutationRules 
+} from './types';
 
 // Export registry
 export { biomeRegistry };
