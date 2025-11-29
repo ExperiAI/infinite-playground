@@ -28,7 +28,6 @@ import {
 } from './scroll';
 import {
   applyGravity,
-  applySticky,
   applyFloaty,
   applyGlitchy,
   getInitialPhysicsState,
@@ -38,7 +37,7 @@ import {
 /**
  * Hook for hover interactions
  */
-export function useBiomeHover(biome: Biome | null, elementIndex: number = 0) {
+export function useBiomeHover(biome: Biome | null) {
   const [hoverState, setHoverState] = useState<HoverState>(getInitialHoverState());
   const hoverConfig = biome?.interactions.hover;
 
@@ -78,7 +77,7 @@ export function useBiomeDrag(
   const [dragState, setDragState] = useState<DragState>(getInitialDragState());
   const dragConfig = biome?.interactions.drag;
   const isDraggingRef = useRef(false);
-  const animationFrameRef = useRef<number>();
+  const animationFrameRef = useRef<number | undefined>(undefined);
 
   const elementRef = useRef<HTMLElement | null>(null);
   const startPosRef = useRef<{ x: number; y: number } | null>(null);
@@ -283,15 +282,20 @@ export function useBiomePhysics(
   }));
 
   const physicsConfig = biome?.interactions.physicsBehavior;
-  const animationFrameRef = useRef<number>();
-  const lastTimeRef = useRef<number>(Date.now());
+  const animationFrameRef = useRef<number | undefined>(undefined);
+  const lastTimeRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     if (!physicsConfig) return;
 
+    // Initialize lastTimeRef on mount
+    if (lastTimeRef.current === undefined) {
+      lastTimeRef.current = Date.now();
+    }
+
     const animate = () => {
       const now = Date.now();
-      const deltaTime = now - lastTimeRef.current;
+      const deltaTime = now - (lastTimeRef.current ?? now);
       lastTimeRef.current = now;
 
       setPhysicsState((prev) => {

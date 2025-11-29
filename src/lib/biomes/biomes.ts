@@ -7,68 +7,6 @@
 
 import type { Biome } from './types';
 
-// Default theme values for biomes that don't specify them
-const defaultTypography = {
-  fontFamily: {
-    primary: 'system-ui, -apple-system, sans-serif',
-    mono: 'ui-monospace, monospace',
-  },
-  fontSize: {
-    xs: '0.75rem',
-    sm: '0.875rem',
-    base: '1rem',
-    lg: '1.125rem',
-    xl: '1.25rem',
-    '2xl': '1.5rem',
-    '3xl': '1.875rem',
-  },
-  fontWeight: {
-    normal: 400,
-    medium: 500,
-    semibold: 600,
-    bold: 700,
-  },
-  letterSpacing: {
-    tight: '-0.025em',
-    normal: '0em',
-    wide: '0.025em',
-  },
-  lineHeight: {
-    tight: 1.25,
-    normal: 1.5,
-    relaxed: 1.75,
-  },
-};
-
-const defaultMotion = {
-  duration: {
-    fast: 150,
-    normal: 300,
-    slow: 500,
-  },
-  easing: {
-    default: 'ease-in-out',
-    enter: 'ease-out',
-    exit: 'ease-in',
-  },
-  stagger: {
-    fast: 50,
-    normal: 100,
-    slow: 200,
-  },
-};
-
-const defaultAnimations = {
-  enabled: true,
-  respectReducedMotion: true,
-  microinteractions: {
-    hover: true,
-    focus: true,
-    click: true,
-    load: true,
-  },
-};
-
 /**
  * The Grid Biome
  * Order, structure, precision. A minimalist world of clean lines and geometric patterns.

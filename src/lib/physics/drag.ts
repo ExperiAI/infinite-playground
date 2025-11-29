@@ -141,7 +141,8 @@ export function applyThrowPhysics(
   config: DragBehavior | undefined,
   velocityX: number,
   velocityY: number,
-  deltaTime: number
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _deltaTime: number
 ): { velocityX: number; velocityY: number; isActive: boolean } {
   if (!config?.throw?.enabled) {
     return { velocityX: 0, velocityY: 0, isActive: false };

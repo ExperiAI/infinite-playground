@@ -14,10 +14,11 @@ import { shouldAnimate } from '@/lib/themes';
 interface BackgroundProps {
   theme: ThemeConfig;
   className?: string;
+  style?: React.CSSProperties;
   children?: React.ReactNode;
 }
 
-export function ThemedBackground({ theme, className = '', children }: BackgroundProps) {
+export function ThemedBackground({ theme, className = '', style, children }: BackgroundProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const animated = shouldAnimate(theme);
 
@@ -28,14 +29,14 @@ export function ThemedBackground({ theme, className = '', children }: Background
     const effectType = theme.animations.backgroundEffects?.type;
 
     // Apply background effects based on biome type
-    if (effectType === 'grid' && theme.animations.backgroundEffects?.intensity !== 'none') {
+    if (effectType === 'grid' && theme.animations.backgroundEffects) {
       // Subtle grid pattern overlay
       container.style.backgroundImage = `
         linear-gradient(${theme.borderColor || theme.primaryColor}15 1px, transparent 1px),
         linear-gradient(90deg, ${theme.borderColor || theme.primaryColor}15 1px, transparent 1px)
       `;
       container.style.backgroundSize = '40px 40px';
-    } else if (effectType === 'flow' && theme.animations.backgroundEffects?.intensity !== 'none') {
+    } else if (effectType === 'flow' && theme.animations.backgroundEffects) {
       // Gradient flow effect
       const intensity = theme.animations.backgroundEffects.intensity;
       const opacity = intensity === 'high' ? 0.1 : intensity === 'medium' ? 0.05 : 0.02;
@@ -62,6 +63,7 @@ export function ThemedBackground({ theme, className = '', children }: Background
         backgroundColor: theme.backgroundColor,
         color: theme.textColor,
         transition: animated ? `background-color ${theme.motion.duration.normal}ms ${theme.motion.easing.default}` : 'none',
+        ...style,
       }}
     >
       {children}

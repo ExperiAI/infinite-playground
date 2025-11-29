@@ -14,6 +14,7 @@ export interface ScrollState {
     translateY: number;
     rotate: number;
     scale: number;
+    scaleY?: number;
     skewX: number;
     skewY: number;
   };
@@ -54,7 +55,7 @@ export function applyScrollDistortion(
   const speed = config.speed ?? 1.0;
   const normalizedScroll = scrollY * speed * 0.01; // Normalize scroll value
 
-  const distortion = {
+  const distortion: ScrollState['distortion'] = {
     translateX: 0,
     translateY: 0,
     rotate: 0,
@@ -124,8 +125,12 @@ export function getScrollTransform(distortion: ScrollState['distortion']): strin
     parts.push(`rotate(${distortion.rotate}deg)`);
   }
 
-  if (distortion.scale !== 1) {
-    parts.push(`scale(${distortion.scale})`);
+  if (distortion.scale !== 1 || distortion.scaleY !== undefined) {
+    if (distortion.scaleY !== undefined && distortion.scaleY !== distortion.scale) {
+      parts.push(`scale(${distortion.scale}, ${distortion.scaleY})`);
+    } else {
+      parts.push(`scale(${distortion.scale})`);
+    }
   }
 
   if (distortion.skewX !== 0 || distortion.skewY !== 0) {

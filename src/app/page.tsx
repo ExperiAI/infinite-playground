@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { getBiomeFromState, getInitialState, generateNewState, lockState, unlockState, switchBiome, encodeStateToUrl } from '@/lib/state';
 import type { PlaygroundState } from '@/lib/state';
 import type { Biome } from '@/lib/biomes';
@@ -14,19 +14,26 @@ import { InteractivePlayground } from '@/components/interactive-playground';
 
 export default function Home() {
   // Initialize state from URL params or generate new
-  const [state, setState] = useState<PlaygroundState | null>(null);
-  const [activeBiome, setActiveBiome] = useState<Biome | null>(null);
-
-  // Initialize state on mount
-  useEffect(() => {
+  // Use lazy initialization to avoid setState in effect
+  const [state, setState] = useState<PlaygroundState | null>(() => {
+    if (typeof window === 'undefined') return null;
     try {
-      const initialState = getInitialState('random');
-      setState(initialState);
-      setActiveBiome(getBiomeFromState(initialState));
+      return getInitialState('random');
     } catch (error) {
       console.error('Failed to initialize playground state:', error);
+      return null;
     }
-  }, []);
+  });
+
+  const activeBiome = useMemo<Biome | null>(() => {
+    if (!state) return null;
+    try {
+      return getBiomeFromState(state);
+    } catch (error) {
+      console.error('Failed to get biome from state:', error);
+      return null;
+    }
+  }, [state]);
 
   // Update URL when state changes
   useEffect(() => {
@@ -45,7 +52,7 @@ export default function Home() {
     try {
       const newState = generateNewState(state);
       setState(newState);
-      setActiveBiome(getBiomeFromState(newState));
+      // activeBiome will update automatically via useMemo
     } catch (error) {
       console.error('Failed to generate new playground:', error);
     }
@@ -68,7 +75,7 @@ export default function Home() {
     try {
       const newState = switchBiome(state, biomeId);
       setState(newState);
-      setActiveBiome(getBiomeFromState(newState));
+      // activeBiome will update automatically via useMemo
     } catch (error) {
       console.error('Failed to switch biome:', error);
     }

@@ -57,7 +57,7 @@ interface InteractiveElementProps {
 }
 
 function InteractiveElement({ biome, index }: InteractiveElementProps) {
-  const hover = useBiomeHover(biome, index);
+  const hover = useBiomeHover(biome);
   const drag = useBiomeDrag(biome, {
     minX: 0,
     maxX: typeof window !== 'undefined' ? window.innerWidth - 200 : 1000,
@@ -83,7 +83,7 @@ function InteractiveElement({ biome, index }: InteractiveElementProps) {
     .filter(Boolean)
     .join(' ');
 
-  const combinedStyle = {
+  const combinedStyle: React.CSSProperties = {
     ...hover.style,
     ...drag.style,
     ...scroll.style,
@@ -97,7 +97,8 @@ function InteractiveElement({ biome, index }: InteractiveElementProps) {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    userSelect: 'none' as const,
+    userSelect: 'none',
+    position: (drag.style.position as React.CSSProperties['position']) || 'relative',
   };
 
   return (
