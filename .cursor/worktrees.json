@@ -1,5 +1,6 @@
 {
   "branchNamePattern": "cursor-agent-{agentId}",
+  "baseBranch": "feat/infinite-playground-v1",
   "setup": {
     "commands": [
       "npm install"
