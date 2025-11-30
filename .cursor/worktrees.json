@@ -1,9 +1,0 @@
-{
-  "branchNamePattern": "cursor-agent-{agentId}",
-  "setup": {
-    "commands": [
-      "npm install"
-    ]
-  }
-}
-
