@@ -24,12 +24,16 @@ interface OpenAIResponse {
 
 /**
  * Generate a unique biome using OpenAI
+ * 
+ * Note: This should be called from a server-side API route, not directly from the client.
+ * The API key should only exist on the server.
  */
 export async function generateBiome(context: GenerationContext): Promise<Biome> {
-  const apiKey = process.env.NEXT_PUBLIC_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+  // Only check server-side env var (not NEXT_PUBLIC_*)
+  const apiKey = process.env.OPENAI_API_KEY;
   
   if (!apiKey) {
-    throw new Error('OpenAI API key not configured');
+    throw new Error('OpenAI API key not configured. Set OPENAI_API_KEY in environment variables.');
   }
 
   const prompt = buildGenerationPrompt(context);

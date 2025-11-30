@@ -14,26 +14,48 @@ import { InteractivePlayground } from '@/components/interactive-playground';
 
 export default function Home() {
   // Initialize state from URL params or generate new
-  // Use lazy initialization to avoid setState in effect
-  const [state, setState] = useState<PlaygroundState | null>(() => {
-    if (typeof window === 'undefined') return null;
-    try {
-      return getInitialState('random');
-    } catch (error) {
-      console.error('Failed to initialize playground state:', error);
-      return null;
-    }
-  });
+  const [state, setState] = useState<PlaygroundState | null>(null);
+  const [activeBiome, setActiveBiome] = useState<Biome | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
 
-  const activeBiome = useMemo<Biome | null>(() => {
-    if (!state) return null;
-    try {
-      return getBiomeFromState(state);
-    } catch (error) {
-      console.error('Failed to get biome from state:', error);
-      return null;
+  // Initialize state on mount (async now due to LLM generation)
+  useEffect(() => {
+    let cancelled = false;
+
+    async function initialize() {
+      setIsGenerating(true);
+      try {
+        const initialState = await getInitialState('random');
+        if (cancelled) return;
+        
+        setState(initialState);
+        const biome = getBiomeFromState(initialState);
+        setActiveBiome(biome);
+      } catch (error) {
+        console.error('Failed to initialize playground state:', error);
+        if (!cancelled) {
+          // Fallback to a static biome
+          const fallbackState: PlaygroundState = {
+            biomeId: 'grid',
+            locked: false,
+            seed: Date.now().toString(),
+          };
+          setState(fallbackState);
+          setActiveBiome(getBiomeFromState(fallbackState));
+        }
+      } finally {
+        if (!cancelled) {
+          setIsGenerating(false);
+        }
+      }
     }
-  }, [state]);
+
+    initialize();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Update URL when state changes
   useEffect(() => {
@@ -47,14 +69,18 @@ export default function Home() {
   }, [state]);
 
   // Handle new playground generation
-  const handleNewPlayground = () => {
+  const handleNewPlayground = async () => {
     if (!state) return;
+    setIsGenerating(true);
     try {
-      const newState = generateNewState(state);
+      const newState = await generateNewState(state);
       setState(newState);
-      // activeBiome will update automatically via useMemo
+      const biome = getBiomeFromState(newState);
+      setActiveBiome(biome);
     } catch (error) {
       console.error('Failed to generate new playground:', error);
+    } finally {
+      setIsGenerating(false);
     }
   };
 
@@ -75,17 +101,25 @@ export default function Home() {
     try {
       const newState = switchBiome(state, biomeId);
       setState(newState);
-      // activeBiome will update automatically via useMemo
+      const biome = getBiomeFromState(newState);
+      setActiveBiome(biome);
     } catch (error) {
       console.error('Failed to switch biome:', error);
     }
   };
 
-  if (!state || !activeBiome) {
+  if (!state || !activeBiome || isGenerating) {
     return (
       <div className="flex min-h-screen items-center justify-center font-sans bg-zinc-50 dark:bg-black">
         <div className="text-center">
-          <p className="text-lg text-zinc-600 dark:text-zinc-400">Loading playground...</p>
+          <p className="text-lg text-zinc-600 dark:text-zinc-400">
+            {isGenerating ? 'Generating unique biome...' : 'Loading playground...'}
+          </p>
+          {isGenerating && (
+            <p className="text-sm text-zinc-500 dark:text-zinc-500 mt-2">
+              Creating your one-of-a-kind experience
+            </p>
+          )}
         </div>
       </div>
     );

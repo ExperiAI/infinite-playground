@@ -8,6 +8,7 @@
  */
 
 import { biomeRegistry, type Biome, type BiomeSelectionStrategy } from '@/lib/biomes';
+import { generateBiomeFromAPI, getCachedBiome, cacheBiome, getGenerationContext } from '@/lib/biomes/client-generator';
 
 /**
  * Playground state that can be encoded in URL parameters
@@ -15,17 +16,19 @@ import { biomeRegistry, type Biome, type BiomeSelectionStrategy } from '@/lib/bi
 export interface PlaygroundState {
   biomeId: string;
   locked: boolean;
-  seed?: number; // Optional seed for deterministic generation
+  seed?: string; // Optional seed for deterministic generation (now string for generated biomes)
 }
 
 /**
  * Get the initial playground state from URL params or generate a new one
+ * 
+ * Now uses dynamic biome generation via LLM instead of static registry.
  */
-export function getInitialState(strategy: BiomeSelectionStrategy = 'random'): PlaygroundState {
+export async function getInitialState(strategy: BiomeSelectionStrategy = 'random'): Promise<PlaygroundState> {
   if (typeof window === 'undefined') {
     // Server-side: return default state
     return {
-      biomeId: 'grid',
+      biomeId: 'generating',
       locked: false,
     };
   }
@@ -35,15 +38,27 @@ export function getInitialState(strategy: BiomeSelectionStrategy = 'random'): Pl
   const biomeId = urlParams.get('biome');
   const locked = urlParams.get('locked') === 'true';
   const seedParam = urlParams.get('seed');
-  const seed = seedParam ? parseInt(seedParam, 10) : undefined;
+  const seed = seedParam || undefined;
 
-  // If biome ID is provided and valid, use it
-  if (biomeId && biomeRegistry.has(biomeId)) {
-    return {
-      biomeId,
-      locked,
-      seed,
-    };
+  // If biome ID is provided, try to use cached version
+  if (biomeId) {
+    const cachedBiome = getCachedBiome(biomeId);
+    if (cachedBiome) {
+      return {
+        biomeId,
+        locked,
+        seed: seed || Date.now().toString(),
+      };
+    }
+    
+    // If it's a static biome ID, use it
+    if (biomeRegistry.has(biomeId)) {
+      return {
+        biomeId,
+        locked,
+        seed: seed || Date.now().toString(),
+      };
+    }
   }
 
   // Check session storage for locked state
@@ -51,24 +66,29 @@ export function getInitialState(strategy: BiomeSelectionStrategy = 'random'): Pl
   if (storedState) {
     try {
       const parsed = JSON.parse(storedState) as PlaygroundState;
-      if (parsed.locked && biomeRegistry.has(parsed.biomeId)) {
-        return parsed;
+      if (parsed.locked) {
+        // Check if biome is cached
+        const cachedBiome = getCachedBiome(parsed.biomeId);
+        if (cachedBiome || biomeRegistry.has(parsed.biomeId)) {
+          return parsed;
+        }
       }
     } catch (error) {
       console.warn('Failed to parse stored state:', error);
     }
   }
 
-  // Generate new state
-  const selectedBiome = biomeRegistry.select(strategy);
-  if (!selectedBiome) {
-    throw new Error('Failed to select a biome. No biomes are registered.');
-  }
+  // Generate new biome using LLM
+  const context = getGenerationContext(seed);
+  const generatedBiome = await generateBiomeFromAPI(context);
+  
+  // Cache the generated biome
+  cacheBiome(generatedBiome);
 
   const newState: PlaygroundState = {
-    biomeId: selectedBiome.id,
+    biomeId: generatedBiome.id,
     locked: false,
-    seed: Date.now(), // Use timestamp as seed for uniqueness
+    seed: context.seed,
   };
 
   // Store in session storage
@@ -79,35 +99,47 @@ export function getInitialState(strategy: BiomeSelectionStrategy = 'random'): Pl
 
 /**
  * Get the active biome from state
+ * Checks cache first, then static registry, then throws error
  */
 export function getBiomeFromState(state: PlaygroundState): Biome {
-  const biome = biomeRegistry.get(state.biomeId);
-  if (!biome) {
-    throw new Error(`Biome with id "${state.biomeId}" not found.`);
+  // Try cached biome first (for generated biomes)
+  const cachedBiome = getCachedBiome(state.biomeId);
+  if (cachedBiome) {
+    return cachedBiome;
   }
-  return biome;
+
+  // Fall back to static registry
+  const biome = biomeRegistry.get(state.biomeId);
+  if (biome) {
+    return biome;
+  }
+
+  throw new Error(`Biome with id "${state.biomeId}" not found in cache or registry.`);
 }
 
 /**
  * Generate a new playground state (only if not locked)
+ * Now uses dynamic biome generation
  */
-export function generateNewState(
+export async function generateNewState(
   currentState: PlaygroundState,
   strategy: BiomeSelectionStrategy = 'random'
-): PlaygroundState {
+): Promise<PlaygroundState> {
   if (currentState.locked) {
     return currentState; // Don't regenerate if locked
   }
 
-  const selectedBiome = biomeRegistry.select(strategy);
-  if (!selectedBiome) {
-    throw new Error('Failed to select a biome. No biomes are registered.');
-  }
+  // Generate new biome using LLM
+  const context = getGenerationContext();
+  const generatedBiome = await generateBiomeFromAPI(context);
+  
+  // Cache the generated biome
+  cacheBiome(generatedBiome);
 
   const newState: PlaygroundState = {
-    biomeId: selectedBiome.id,
+    biomeId: generatedBiome.id,
     locked: false,
-    seed: Date.now(),
+    seed: context.seed,
   };
 
   // Store in session storage
@@ -154,20 +186,25 @@ export function unlockState(state: PlaygroundState): PlaygroundState {
 
 /**
  * Switch to a specific biome
+ * Supports both generated (cached) and static biomes
  */
 export function switchBiome(state: PlaygroundState, biomeId: string): PlaygroundState {
-  if (!biomeRegistry.has(biomeId)) {
-    throw new Error(`Biome with id "${biomeId}" not found.`);
-  }
-
   if (state.locked) {
     return state; // Don't switch if locked
+  }
+
+  // Check if biome exists (cached or static)
+  const cachedBiome = getCachedBiome(biomeId);
+  const staticBiome = biomeRegistry.get(biomeId);
+  
+  if (!cachedBiome && !staticBiome) {
+    throw new Error(`Biome with id "${biomeId}" not found in cache or registry.`);
   }
 
   const newState: PlaygroundState = {
     ...state,
     biomeId,
-    seed: Date.now(),
+    seed: Date.now().toString(),
   };
 
   // Store in session storage
