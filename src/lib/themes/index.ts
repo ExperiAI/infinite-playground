@@ -8,12 +8,16 @@
 
 import React from 'react';
 import type { ThemeConfig } from '@/lib/biomes/types';
+import { sanitizeTheme } from './sanitize';
 
 /**
  * Generate CSS custom properties from a theme configuration.
  * Returns an object that can be spread into a style prop.
+ * Automatically sanitizes the theme to ensure all values are valid.
  */
 export function generateThemeCSS(theme: ThemeConfig): React.CSSProperties {
+  // Sanitize theme first to ensure all values are valid
+  const safeTheme = sanitizeTheme(theme);
   const {
     primaryColor,
     secondaryColor,
@@ -24,7 +28,7 @@ export function generateThemeCSS(theme: ThemeConfig): React.CSSProperties {
     surfaceColor,
     typography,
     motion,
-  } = theme;
+  } = safeTheme;
 
   return {
     // Color variables
@@ -138,6 +142,8 @@ export function getVisualStateStyles(
   theme: ThemeConfig,
   state: VisualState = {}
 ): React.CSSProperties {
+  // Sanitize theme to ensure colors are valid
+  const safeTheme = sanitizeTheme(theme);
   const { variant = 'default', intensity = 'medium', animated = true } = state;
   const styles: React.CSSProperties = {};
 
@@ -151,22 +157,27 @@ export function getVisualStateStyles(
       styles.transform = 'scale(0.98)';
       break;
     case 'focus':
-      styles.outline = `2px solid ${theme.accentColor || theme.primaryColor}`;
+      styles.outline = `2px solid ${safeTheme.accentColor || safeTheme.primaryColor}`;
       styles.outlineOffset = '2px';
       break;
     case 'loading':
       styles.opacity = 0.6;
       break;
     case 'error':
-      styles.borderColor = theme.accentColor || theme.primaryColor;
+      styles.borderColor = safeTheme.accentColor || safeTheme.primaryColor;
       break;
     default:
       break;
   }
 
-  if (animated && shouldAnimate(theme)) {
-    styles.transition = getTransition(theme, ['transform', 'opacity'], 'fast');
+  if (animated && shouldAnimate(safeTheme)) {
+    styles.transition = getTransition(safeTheme, ['transform', 'opacity'], 'fast');
   }
 
   return styles;
 }
+
+/**
+ * Export sanitizeTheme for use in components that need to ensure theme safety
+ */
+export { sanitizeTheme } from './sanitize';

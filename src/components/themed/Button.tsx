@@ -9,7 +9,7 @@
 
 import { useState } from 'react';
 import type { ThemeConfig } from '@/lib/biomes/types';
-import { getVisualStateStyles, getTransition, shouldAnimate } from '@/lib/themes';
+import { getVisualStateStyles, getTransition, shouldAnimate, sanitizeTheme } from '@/lib/themes';
 import type { VisualState } from '@/lib/themes';
 
 interface ThemedButtonProps {
@@ -29,39 +29,50 @@ export function ThemedButton({
   onClick,
   children,
 }: ThemedButtonProps) {
+  // Sanitize theme to ensure all values are valid
+  const safeTheme = sanitizeTheme(theme);
   const [isHovered, setIsHovered] = useState(false);
   const [isActive, setIsActive] = useState(false);
-  const animated = shouldAnimate(theme);
-  const microinteractions = theme.animations.microinteractions;
+  const animated = shouldAnimate(safeTheme);
+  const microinteractions = safeTheme.animations.microinteractions;
+
+  // Determine text color based on background contrast
+  const getTextColor = (bgColor: string): string => {
+    const normalizedBg = bgColor.toLowerCase();
+    if (normalizedBg === '#000000' || normalizedBg === 'black') {
+      return '#ffffff';
+    }
+    if (normalizedBg === '#ffffff' || normalizedBg === 'white') {
+      return '#000000';
+    }
+    // For other colors, use theme text color
+    return safeTheme.textColor;
+  };
 
   const getVariantStyles = (): React.CSSProperties => {
     switch (variant) {
       case 'primary':
         return {
-          backgroundColor: theme.primaryColor,
-          color: theme.backgroundColor === '#000000' || theme.backgroundColor === '#ffffff' 
-            ? theme.backgroundColor 
-            : theme.textColor,
+          backgroundColor: safeTheme.primaryColor,
+          color: getTextColor(safeTheme.primaryColor),
           border: 'none',
         };
       case 'secondary':
         return {
-          backgroundColor: theme.secondaryColor || theme.primaryColor,
-          color: theme.backgroundColor === '#000000' || theme.backgroundColor === '#ffffff'
-            ? theme.backgroundColor
-            : theme.textColor,
+          backgroundColor: safeTheme.secondaryColor || safeTheme.primaryColor,
+          color: getTextColor(safeTheme.secondaryColor || safeTheme.primaryColor),
           border: 'none',
         };
       case 'outline':
         return {
           backgroundColor: 'transparent',
-          color: theme.primaryColor,
-          border: `2px solid ${theme.primaryColor}`,
+          color: safeTheme.primaryColor,
+          border: `2px solid ${safeTheme.primaryColor}`,
         };
       case 'ghost':
         return {
           backgroundColor: 'transparent',
-          color: theme.primaryColor,
+          color: safeTheme.primaryColor,
           border: 'none',
         };
       default:
@@ -96,7 +107,7 @@ export function ThemedButton({
     animated: microinteractions?.hover || microinteractions?.click,
   };
 
-  const stateStyles = getVisualStateStyles(theme, visualState);
+  const stateStyles = getVisualStateStyles(safeTheme, visualState);
 
   return (
     <button
@@ -115,7 +126,7 @@ export function ThemedButton({
         ...getSizeStyles(),
         ...stateStyles,
         transition: animated && (microinteractions?.hover || microinteractions?.click)
-          ? getTransition(theme, ['transform', 'opacity', 'background-color'], 'fast')
+          ? getTransition(safeTheme, ['transform', 'opacity', 'background-color'], 'fast')
           : 'none',
       }}
     >

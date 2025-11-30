@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { getBiomeFromState, getInitialState, generateNewState, lockState, unlockState, switchBiome, encodeStateToUrl } from '@/lib/state';
 import type { PlaygroundState } from '@/lib/state';
 import type { Biome } from '@/lib/biomes';
-import { generateThemeCSS, shouldAnimate } from '@/lib/themes';
+import { generateThemeCSS, shouldAnimate, sanitizeTheme } from '@/lib/themes';
 import { ThemedBackground } from '@/components/themed';
 import { BiomeIndicator } from '@/components/biome-indicator';
 import { BiomeNavigation } from '@/components/biome-navigation';
@@ -125,10 +125,12 @@ export default function Home() {
     );
   }
 
-  // Apply biome theme to the page
+  // Apply biome theme to the page (generateThemeCSS automatically sanitizes)
   const theme = activeBiome.theme;
   const themeCSS = generateThemeCSS(theme);
-  const animated = shouldAnimate(theme);
+  // Get sanitized theme for safe access to values
+  const safeTheme = sanitizeTheme(theme);
+  const animated = shouldAnimate(safeTheme);
 
   return (
     <ThemedBackground 
@@ -138,21 +140,21 @@ export default function Home() {
     >
       <main className="flex min-h-screen w-full flex-col">
         {/* Header Section - Responsive */}
-        <header className="w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-6 border-b" style={{ borderColor: `${theme.primaryColor}30` }}>
+        <header className="w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-6 border-b" style={{ borderColor: `${safeTheme.primaryColor}30` }}>
           <div className="max-w-7xl mx-auto">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               {/* Title */}
               <div 
-                className={animated && theme.animations.microinteractions?.load ? 'animate-fade-in' : ''}
+                className={animated && safeTheme.animations.microinteractions?.load ? 'animate-fade-in' : ''}
                 style={{
-                  '--animation-duration': `${theme.motion.duration.normal}ms`,
-                  '--animation-easing': theme.motion.easing.enter,
+                  '--animation-duration': `${safeTheme.motion.duration.normal}ms`,
+                  '--animation-easing': safeTheme.motion.easing.enter,
                 } as React.CSSProperties}
               >
                 <h1 
                   className="text-2xl sm:text-3xl font-bold mb-1"
                   style={{ 
-                    color: theme.textColor,
+                    color: safeTheme.textColor,
                     fontFamily: `var(--font-primary)`,
                     fontWeight: 'var(--font-weight-bold)',
                     letterSpacing: 'var(--letter-spacing-tight)',
@@ -160,7 +162,7 @@ export default function Home() {
                 >
                   Infinite Playground
                 </h1>
-                <StateChip state={state} theme={theme} />
+                <StateChip state={state} theme={safeTheme} />
               </div>
 
               {/* Actions */}
@@ -196,10 +198,10 @@ export default function Home() {
               <div 
                 className="w-full rounded-lg border-2 p-4 sm:p-6"
                 style={{ 
-                  borderColor: `${theme.primaryColor}40`,
-                  backgroundColor: `${theme.surfaceColor || theme.backgroundColor}`,
+                  borderColor: `${safeTheme.primaryColor}40`,
+                  backgroundColor: `${safeTheme.surfaceColor || safeTheme.backgroundColor}`,
                   transition: animated 
-                    ? `border-color ${theme.motion.duration.normal}ms ${theme.motion.easing.default}, background-color ${theme.motion.duration.normal}ms ${theme.motion.easing.default}`
+                    ? `border-color ${safeTheme.motion.duration.normal}ms ${safeTheme.motion.easing.default}, background-color ${safeTheme.motion.duration.normal}ms ${safeTheme.motion.easing.default}`
                     : 'none',
                 }}
               >

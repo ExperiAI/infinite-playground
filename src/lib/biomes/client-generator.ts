@@ -110,3 +110,32 @@ function getPreviousBiomeIds(): string[] {
 
   return ids;
 }
+
+/**
+ * Get all cached biomes from session storage
+ */
+export function getAllCachedBiomes(): Biome[] {
+  if (typeof window === 'undefined') return [];
+
+  const biomes: Biome[] = [];
+  try {
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i);
+      if (key?.startsWith('infinite-playground-biome-')) {
+        const cached = sessionStorage.getItem(key);
+        if (cached) {
+          try {
+            const biome = JSON.parse(cached) as Biome;
+            biomes.push(biome);
+          } catch (error) {
+            console.warn(`Failed to parse cached biome from key ${key}:`, error);
+          }
+        }
+      }
+    }
+  } catch (error) {
+    console.warn('Failed to read cached biomes:', error);
+  }
+
+  return biomes;
+}

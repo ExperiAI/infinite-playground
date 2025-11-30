@@ -1,6 +1,8 @@
 'use client';
 
+import { useMemo } from 'react';
 import { biomeRegistry, type Biome } from '@/lib/biomes';
+import { getAllCachedBiomes } from '@/lib/biomes/client-generator';
 import type { PlaygroundState } from '@/lib/state';
 
 interface BiomeNavigationProps {
@@ -10,7 +12,27 @@ interface BiomeNavigationProps {
 }
 
 export function BiomeNavigation({ activeBiome, state, onBiomeSwitch }: BiomeNavigationProps) {
-  const allBiomes = biomeRegistry.getAll();
+  // Get both static and generated (cached) biomes
+  const allBiomes = useMemo(() => {
+    const staticBiomes = biomeRegistry.getAll();
+    const cachedBiomes = getAllCachedBiomes();
+    
+    // Combine and deduplicate by ID (cached biomes take precedence)
+    const biomeMap = new Map<string, Biome>();
+    
+    // Add static biomes first
+    staticBiomes.forEach(biome => {
+      biomeMap.set(biome.id, biome);
+    });
+    
+    // Add cached biomes (will overwrite static if same ID)
+    cachedBiomes.forEach(biome => {
+      biomeMap.set(biome.id, biome);
+    });
+    
+    return Array.from(biomeMap.values());
+  }, []); // Re-compute when component mounts or when needed
+  
   const theme = activeBiome.theme;
 
   return (

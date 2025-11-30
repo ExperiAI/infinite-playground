@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { Biome } from '@/lib/biomes';
 import type { PlaygroundState } from '@/lib/state';
+import { sanitizeTheme } from '@/lib/themes';
 import { getShareableUrl } from '@/lib/state';
 
 interface PlaygroundActionsProps {
@@ -19,7 +20,8 @@ export function PlaygroundActions({
   onLockToggle,
 }: PlaygroundActionsProps) {
   const [showShareFeedback, setShowShareFeedback] = useState(false);
-  const theme = activeBiome.theme;
+  // Sanitize theme to ensure all values are valid
+  const theme = sanitizeTheme(activeBiome.theme);
 
   const handleShare = async () => {
     const url = getShareableUrl(state);

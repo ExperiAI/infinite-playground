@@ -9,3 +9,5 @@ export * from './hover';
 export * from './drag';
 export * from './scroll';
 export * from './physics-behavior';
+export * from './validation';
+export * from './mouse-tracking';

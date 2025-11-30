@@ -33,13 +33,20 @@ import {
   getInitialPhysicsState,
   type PhysicsState,
 } from './physics-behavior';
+import {
+  validateHoverBehavior,
+  validateDragBehavior,
+  validateScrollDistortion,
+  validatePhysicsBehavior,
+} from './validation';
 
 /**
  * Hook for hover interactions
  */
 export function useBiomeHover(biome: Biome | null) {
   const [hoverState, setHoverState] = useState<HoverState>(getInitialHoverState());
-  const hoverConfig = biome?.interactions.hover;
+  // Validate and normalize hover config to handle extreme LLM-generated values
+  const hoverConfig = validateHoverBehavior(biome?.interactions.hover);
 
   const handleMouseEnter = useCallback(() => {
     if (hoverConfig?.enabled) {
@@ -75,7 +82,8 @@ export function useBiomeDrag(
   onDragEnd?: (x: number, y: number) => void
 ) {
   const [dragState, setDragState] = useState<DragState>(getInitialDragState());
-  const dragConfig = biome?.interactions.drag;
+  // Validate and normalize drag config to handle extreme LLM-generated values
+  const dragConfig = validateDragBehavior(biome?.interactions.drag);
   const isDraggingRef = useRef(false);
   const animationFrameRef = useRef<number | undefined>(undefined);
 
@@ -241,7 +249,8 @@ export function useBiomeDrag(
  */
 export function useBiomeScroll(biome: Biome | null, elementIndex: number = 0) {
   const [scrollState, setScrollState] = useState<ScrollState>(getInitialScrollState());
-  const scrollConfig = biome?.interactions.scroll;
+  // Validate and normalize scroll config to handle extreme LLM-generated values
+  const scrollConfig = validateScrollDistortion(biome?.interactions.scroll);
 
   useEffect(() => {
     if (!scrollConfig?.enabled) return;
@@ -284,7 +293,8 @@ export function useBiomePhysics(
     position: initialPosition,
   }));
 
-  const physicsConfig = biome?.interactions.physicsBehavior;
+  // Validate and normalize physics config to handle extreme LLM-generated values
+  const physicsConfig = validatePhysicsBehavior(biome?.interactions.physicsBehavior);
   const animationFrameRef = useRef<number | undefined>(undefined);
   const lastTimeRef = useRef<number | undefined>(undefined);
 
@@ -299,8 +309,9 @@ export function useBiomePhysics(
       lastTimeRef.current = Date.now();
     }
 
-    // For Void biome: reset position when not hovered to prevent drift
-    const shouldResetPosition = biome?.id === 'void' && !isHoveredRef.current;
+    // For Void biome: prevent gravity accumulation by resetting when not hovered
+    const isVoidBiome = biome?.id === 'void';
+    const shouldResetPosition = isVoidBiome && !isHoveredRef.current;
 
     const animate = () => {
       const now = Date.now();
@@ -308,14 +319,17 @@ export function useBiomePhysics(
       lastTimeRef.current = now;
 
       setPhysicsState((prev) => {
-        // Reset position for Void when not hovered
-        if (shouldResetPosition && prev.position.y > 50) {
-          return {
-            ...prev,
-            position: { x: 0, y: 0 },
-            rotation: 0,
-            scale: 1,
-          };
+        // Reset position for Void when not hovered to prevent drift
+        if (shouldResetPosition) {
+          const resetThreshold = 10; // Reset if drifted more than 10px
+          if (Math.abs(prev.position.x) > resetThreshold || Math.abs(prev.position.y) > resetThreshold) {
+            return {
+              ...prev,
+              position: { x: 0, y: 0 },
+              rotation: 0,
+              scale: 1,
+            };
+          }
         }
 
         let newY = prev.position.y;
@@ -324,40 +338,60 @@ export function useBiomePhysics(
         let newScale = prev.scale;
 
         // Apply gravity (but not during hover for Void to prevent accumulation)
-        if (physicsConfig.gravity && physicsConfig.gravity !== 'none') {
-          if (biome?.id !== 'void' || !isHoveredRef.current) {
+        if (physicsConfig?.gravity && physicsConfig.gravity !== 'none') {
+          // For Void: only apply gravity when hovered, and cap it to prevent accumulation
+          if (isVoidBiome) {
+            if (isHoveredRef.current) {
+              // Apply gravity but with a cap to prevent infinite accumulation
+              const gravityY = applyGravity(physicsConfig, prev.position.y, deltaTime, bounds);
+              const maxDrift = 50; // Maximum drift allowed
+              newY = Math.max(-maxDrift, Math.min(maxDrift, gravityY));
+            }
+            // When not hovered, gravity is disabled (position resets above)
+          } else {
+            // For non-Void biomes, apply gravity normally
             newY = applyGravity(physicsConfig, prev.position.y, deltaTime, bounds);
           }
         }
 
-        // Apply floaty
-        if (physicsConfig.floaty?.enabled) {
-          newY = applyFloaty(physicsConfig, newY, deltaTime);
+        // Apply floaty (skip for Void when not hovered to prevent drift)
+        if (physicsConfig?.floaty?.enabled) {
+          if (!isVoidBiome || isHoveredRef.current) {
+            newY = applyFloaty(physicsConfig, newY, deltaTime);
+          }
         }
 
-        // Apply glitchy (reduced intensity for Void during hover)
-        const glitchIntensity = biome?.id === 'void' && isHoveredRef.current ? 0.05 : undefined;
-        const glitchConfig = glitchIntensity && physicsConfig.glitchy
-          ? {
-              ...physicsConfig,
-              glitchy: {
-                ...physicsConfig.glitchy,
-                intensity: glitchIntensity,
-                enabled: physicsConfig.glitchy.enabled ?? false,
-              },
-            }
-          : physicsConfig;
-        const glitchResult = applyGlitchy(
-          glitchConfig,
-          { x: newX, y: newY },
-          newRotation,
-          newScale,
-          now
-        );
-        newX = glitchResult.position.x;
-        newY = glitchResult.position.y;
-        newRotation = glitchResult.rotation;
-        newScale = glitchResult.scale;
+        // Apply glitchy (reduced intensity for Void during hover, disabled when not hovered)
+        if (physicsConfig?.glitchy?.enabled) {
+          if (isVoidBiome && !isHoveredRef.current) {
+            // Skip glitchy when Void is not hovered
+            // Keep base position/rotation/scale
+          } else {
+            // For Void during hover, reduce intensity; for others, use normal intensity
+            const glitchIntensity = isVoidBiome && isHoveredRef.current ? 0.05 : undefined;
+            const glitchConfig = glitchIntensity && physicsConfig.glitchy
+              ? {
+                  ...physicsConfig,
+                  glitchy: {
+                    ...physicsConfig.glitchy,
+                    intensity: glitchIntensity,
+                    enabled: true,
+                  },
+                }
+              : physicsConfig;
+            const glitchResult = applyGlitchy(
+              glitchConfig,
+              { x: newX, y: newY },
+              newRotation,
+              newScale,
+              now
+            );
+            newX = glitchResult.position.x;
+            newY = glitchResult.position.y;
+            newRotation = glitchResult.rotation;
+            newScale = glitchResult.scale;
+          }
+        }
 
         return {
           ...prev,

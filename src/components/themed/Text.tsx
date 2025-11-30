@@ -8,7 +8,7 @@
 'use client';
 
 import type { ThemeConfig } from '@/lib/biomes/types';
-import { getVisualStateStyles, shouldAnimate } from '@/lib/themes';
+import { getVisualStateStyles, shouldAnimate, sanitizeTheme } from '@/lib/themes';
 import type { VisualState } from '@/lib/themes';
 
 interface ThemedTextProps {
@@ -65,19 +65,21 @@ export function ThemedText({
   visualState,
   children 
 }: ThemedTextProps) {
-  const stateStyles = visualState ? getVisualStateStyles(theme, visualState) : {};
-  const animated = shouldAnimate(theme);
+  // Sanitize theme to ensure all values are valid
+  const safeTheme = sanitizeTheme(theme);
+  const stateStyles = visualState ? getVisualStateStyles(safeTheme, visualState) : {};
+  const animated = shouldAnimate(safeTheme);
 
   return (
     <span
       className={className}
       style={{
         fontFamily: `var(--font-primary)`,
-        color: theme.textColor,
+        color: safeTheme.textColor,
         ...variantStyles[variant],
         ...stateStyles,
         transition: animated && visualState?.animated !== false
-          ? `color ${theme.motion.duration.fast}ms ${theme.motion.easing.default}, opacity ${theme.motion.duration.fast}ms ${theme.motion.easing.default}`
+          ? `color ${safeTheme.motion.duration.fast}ms ${safeTheme.motion.easing.default}, opacity ${safeTheme.motion.duration.fast}ms ${safeTheme.motion.easing.default}`
           : 'none',
       }}
     >
