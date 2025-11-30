@@ -1,210 +1,189 @@
-# Infinite Playground Specification v0.1
+# Infinite Playground Specification v0.2
 
 ## Overview
 
-The Infinite Playground is a web experience that rewrites itself on every visit. Each session presents a unique, evolving environment that adapts based on time, location, user interactions, and internal mutation rules.
+The Infinite Playground is a web experience that **rewrites itself on every visit**. Each session presents a **uniquely generated biome** created dynamically using AI, ensuring no two visits are ever the same.
 
-The core philosophy: **No two visits are the same.** The playground is alive, changing, and responsive.
+The core philosophy: **Every visit is a new world.** The playground is alive, generative, and infinite.
 
-## Core Concept: Biomes
+## Core Concept: Dynamic Biome Generation
 
-A **biome** is a self-contained ruleset that defines the entire experience for a session. Each biome specifies:
+### The Old Model (v0.1 - Deprecated)
+- Static biome registry with predefined biomes (Grid, Flow, Void)
+- System selects from a fixed set
+- Limited to what developers manually create
 
-- **Layout Logic**: How elements are arranged and structured
-- **Color & Theme Rules**: Visual identity and atmosphere
-- **Interaction/Physics Style**: How users interact with the environment
-- **Mutation Rules**: How the biome evolves over time, between visits, or in response to user actions
+### The New Model (v0.2+)
+- **Biomes are generated on-the-fly** using an LLM (OpenAI)
+- Each visit triggers a unique biome generation
+- The LLM writes biome configuration code based on:
+  - Time of visit
+  - User context (if available)
+  - Random creative prompts
+  - Previous visit patterns (optional)
+- Biomes are **truly infinite** - not limited to a static set
 
-Biomes are **pluggable**—new biomes can be added through configuration without modifying core code. The system selects a biome for each session based on deterministic or random factors.
+## Biome Generation Process
 
-## Initial Biomes (v0.1)
+### 1. Generation Trigger
+When a user visits the playground:
+1. System collects context:
+   - Current timestamp
+   - Viewport dimensions
+   - User agent (optional)
+   - Previous visit history (if available)
+   - Random seed
 
-### 1. **The Grid**
+2. System calls OpenAI API with a carefully crafted prompt that:
+   - Describes the biome concept and structure
+   - Provides examples of biome configurations
+   - Asks for a unique, creative biome configuration
+   - Requests JSON output matching the Biome interface
 
-**Mood/Theme**: Order, structure, precision. A minimalist world of clean lines and geometric patterns.
+3. LLM generates a complete biome configuration including:
+   - Unique name and description
+   - Layout rules
+   - Color palette and theme
+   - Interaction behaviors
+   - Physics rules
+   - Mutation parameters
 
-**Layout Style**: 
-- Grid-based layout system
-- Elements snap to grid positions
-- Symmetrical, organized arrangement
-- Responsive grid that adapts to viewport size
+4. System validates and applies the generated biome:
+   - Validates JSON structure
+   - Ensures required fields are present
+   - Applies safety constraints (e.g., readable colors, reasonable animation durations)
+   - Caches the biome for the session
 
-**Interaction Style**:
-- Click/tap to create or modify grid cells
-- Drag to rearrange elements within grid constraints (snaps to grid)
-- Hover reveals grid structure with subtle scale and reveal effects
-- Scroll creates parallax distortion
-- Sticky behavior keeps elements aligned to grid
-- Smooth, predictable animations
+### 2. Biome Persistence
+- Generated biomes are **cached per session** (sessionStorage)
+- Biome configuration is **encoded in URL** for sharing
+- Each biome gets a unique ID based on generation timestamp + seed
+- Users can "lock" a biome to prevent regeneration
 
-**Mutation Rules**:
-- Grid density varies based on time of day (sparse at night, dense during day)
-- Color palette shifts subtly with each visit (hue rotation)
-- Grid size mutates based on viewport dimensions
-- User interactions can "corrupt" grid sections, creating organic breaks
+### 3. Biome Mutations
+Even within a session, biomes can evolve:
+- Time-based mutations (colors shift, animations speed up/slow)
+- Interaction-based mutations (user actions trigger changes)
+- The LLM can generate mutation rules that are more creative than static configs
 
----
+## Biome Interface (Unchanged)
 
-### 2. **The Flow**
-
-**Mood/Theme**: Fluidity, movement, organic chaos. A dynamic world where everything flows and merges.
-
-**Layout Style**:
-- Fluid, non-linear layouts
-- Elements float and drift
-- Overlapping, layered compositions
-- Curved paths and organic shapes
-
-**Interaction Style**:
-- Mouse/touch movement creates ripples and currents
-- Elements are attracted/repelled by cursor
-- Swipe gestures create flow patterns
-- Physics-based movement with momentum
-- Scroll creates warp distortion (rotation and scale effects)
-- Floaty behavior: elements drift and float with random direction
-
-**Mutation Rules**:
-- Flow direction changes with each visit (clockwise/counterclockwise)
-- Color gradients shift based on time of day (warm to cool)
-- Flow speed varies with user activity (faster with more interaction)
-- Elements merge and split based on proximity
-
----
-
-### 3. **The Void**
-
-**Mood/Theme**: Minimalism, space, emergence. A dark, empty space where elements appear and disappear.
-
-**Layout Style**:
-- Sparse, centered compositions
-- Elements appear from nothing
-- Large negative space
-- Focus on individual elements
-
-**Interaction Style**:
-- Click creates new elements
-- Elements fade in/out over time
-- Minimal, subtle interactions
-- Focus on presence/absence
-- Hover creates subtle pulse effect
-- Scroll creates glitch distortion (random perturbations)
-- Gravity: elements have slight downward pull
-- Glitchy behavior: subtle random position perturbations
-
-**Mutation Rules**:
-- Element count varies with each visit (1-5 elements)
-- Colors are monochromatic with subtle variations
-- Elements appear/disappear on a timer
-- User inactivity causes elements to fade away
-- Each visit introduces a new "void theme" (different base color)
-
----
-
-## Biome Representation in Code
-
-Biomes are represented as **configuration objects** that implement a common interface:
+The biome structure remains the same, but now it's **generated** rather than hardcoded:
 
 ```typescript
 interface Biome {
-  id: string;
-  name: string;
-  description: string;
+  id: string;              // Generated: timestamp + seed
+  name: string;            // LLM-generated creative name
+  description: string;     // LLM-generated description
   
-  // Layout configuration
-  layout: LayoutConfig;
-  
-  // Visual configuration
-  theme: ThemeConfig;
-  
-  // Interaction configuration
-  interactions: InteractionConfig;
-  
-  // Mutation rules
-  mutations: MutationRules;
+  layout: LayoutConfig;    // LLM-generated layout rules
+  theme: ThemeConfig;     // LLM-generated visual identity
+  interactions: InteractionConfig;  // LLM-generated interaction rules
+  mutations: MutationRules;        // LLM-generated mutation rules
 }
 ```
 
-The system maintains a **BiomeRegistry** that:
-- Stores all available biomes
-- Provides biome selection logic
-- Allows runtime registration of new biomes
-- Exposes biome metadata for UI/analytics
+## LLM Integration Architecture
 
-**Biome Selection**:
-- For v0.1: Random selection or time-based selection
-- Future: Deterministic selection based on user ID, visit count, time, location, etc.
+### Service Layer: `src/lib/biomes/generator.ts`
 
-**Pluggability**:
-- Biomes are defined in separate config files/modules
-- Core system imports and registers biomes
-- New biomes can be added by creating a new config file and registering it
+```typescript
+interface GenerationContext {
+  timestamp: number;
+  viewport: { width: number; height: number };
+  seed: string;
+  previousBiomes?: string[]; // IDs of previously seen biomes
+}
 
----
+async function generateBiome(context: GenerationContext): Promise<Biome> {
+  // 1. Build prompt
+  // 2. Call OpenAI API
+  // 3. Parse and validate response
+  // 4. Return biome
+}
+```
 
-## Theme System
+### Prompt Engineering
 
-The theme system provides a comprehensive way to define visual identity, typography, motion, and animations for each biome. This allows biomes to be visually distinct while sharing common visual primitives.
+The system uses carefully crafted prompts that:
+- Explain the biome concept clearly
+- Provide 2-3 example biome configurations
+- Request creative, unique outputs
+- Specify JSON format requirements
+- Include safety constraints
 
-### Theme Configuration Structure
+Example prompt structure:
+```
+You are creating a unique biome for the Infinite Playground...
 
-Each biome's `ThemeConfig` includes:
+Context:
+- Time: {timestamp}
+- Viewport: {width}x{height}
+- Seed: {seed}
 
-1. **Colors**: Primary, secondary, accent, background, text, border, and surface colors
-2. **Typography**: Font families, sizes, weights, letter spacing, and line heights
-3. **Motion Profile**: Animation durations, easing functions, and stagger delays
-4. **Animation Settings**: Enable/disable animations, background effects, and microinteractions
+Create a biome that is:
+- Visually distinct
+- Interactive and engaging
+- Thematically coherent
+- Safe for web display
 
-### Visual Primitives
+Output JSON matching this structure:
+{Biome interface}
 
-The system provides reusable visual primitive components that respect biome themes:
+Examples:
+{2-3 example biomes}
+```
 
-- **ThemedBackground**: Applies biome-specific background effects (grid patterns, gradients, etc.)
-- **ThemedText**: Typography component that respects biome font settings
-- **ThemedButton**: Button component with biome-specific styling and microinteractions
+### Safety & Validation
 
-### Theme Utilities
+Generated biomes must pass validation:
+- ✅ Valid JSON structure
+- ✅ All required fields present
+- ✅ Colors are valid hex codes
+- ✅ Animation durations are reasonable (50ms - 2000ms)
+- ✅ No malicious code injection
+- ✅ Typography values are valid CSS
 
-The theme system provides utilities for:
+Invalid generations fall back to a **default safe biome**.
 
-- Generating CSS custom properties from theme configs
-- Checking if animations should be enabled (respects `prefers-reduced-motion`)
-- Getting transition strings optimized for transform/opacity
-- Applying visual states (hover, active, focus, etc.) without direct style manipulation
+## Caching & Performance
 
-This allows the Interactions & Physics agent to trigger visual states through a clean interface without directly manipulating styles.
+### Session Caching
+- Generated biome stored in `sessionStorage`
+- Key: `infinite-playground-biome-{id}`
+- Prevents re-generation on page refresh
 
-### Biome-Specific Visual Characteristics
+### URL Encoding
+- Biome ID encoded in URL: `?biome={id}`
+- Allows sharing of specific generated biomes
+- System can attempt to restore from cache if ID matches
 
-**The Grid**:
-- Clean, geometric typography (system fonts)
-- Fast, precise animations (150-400ms)
-- Subtle grid pattern background
-- Light color palette with high contrast
+### API Rate Limiting
+- Consider rate limits for OpenAI API
+- Cache successful generations
+- Fallback to default biome if API fails
 
-**The Flow**:
-- Fluid, organic typography (Inter/Poppins)
-- Slower, bouncy animations (200-600ms)
-- Gradient flow background effects
-- Dark background with vibrant accent colors
+## Migration from v0.1
 
-**The Void**:
-- Minimal, spacious typography (Helvetica)
-- Very slow, smooth animations (300-1000ms)
-- Static dark background
-- Monochromatic color palette
+### Backward Compatibility
+- Old static biomes (Grid, Flow, Void) can serve as:
+  - **Fallback biomes** if generation fails
+  - **Example biomes** in LLM prompts
+  - **Default biomes** for testing
 
----
+### Gradual Rollout
+1. **Phase 1**: Generate biomes, but keep static ones as fallback
+2. **Phase 2**: Prefer generated, only use static if generation fails
+3. **Phase 3**: Fully dynamic, static biomes only in examples
 
 ## Architecture Principles
 
-1. **Small, composable modules** over god-components
-2. **Clear naming** and comments for non-obvious decisions
-3. **Single source of truth** in this spec document
-4. **Pluggable design** for extensibility
-5. **Type safety** throughout (TypeScript)
-
----
+1. **Generative over static** - Biomes are created, not selected
+2. **LLM as creative engine** - AI generates unique experiences
+3. **Validation & safety** - All generated content is validated
+4. **Performance** - Cache aggressively, fallback gracefully
+5. **Type safety** - Generated biomes still match TypeScript interfaces
 
 ## Next Steps
 
-See `/docs/agent-tasks.md` for the current task board and ownership.
+See `/docs/agent-tasks.md` for implementation tasks.

@@ -7,7 +7,7 @@
 
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { Biome } from '@/lib/biomes/types';
 import {
   useBiomeHover,
@@ -15,6 +15,7 @@ import {
   useBiomeScroll,
   useBiomePhysics,
 } from '@/lib/physics/hooks';
+import { useMousePosition, calculateMouseForce } from '@/lib/physics/mouse-tracking';
 
 interface InteractivePlaygroundProps {
   biome: Biome | null;
@@ -57,6 +58,7 @@ interface InteractiveElementProps {
 }
 
 function InteractiveElement({ biome, index }: InteractiveElementProps) {
+  const elementRef = useRef<HTMLDivElement>(null);
   const hover = useBiomeHover(biome);
   const drag = useBiomeDrag(biome, {
     minX: 0,
@@ -66,19 +68,46 @@ function InteractiveElement({ biome, index }: InteractiveElementProps) {
     gridSize: biome.layout.type === 'grid' ? 20 : undefined,
   });
   const scroll = useBiomeScroll(biome, index);
+  
+  // For Grid: disable physics during drag to avoid conflicts
+  // For Void: track hover to prevent gravity accumulation
+  const shouldUsePhysics = biome.id !== 'grid' || !drag.dragState.isDragging;
   const physics = useBiomePhysics(
-    biome,
+    shouldUsePhysics ? biome : null,
     { x: 0, y: 0 },
     typeof window !== 'undefined'
       ? { width: window.innerWidth, height: window.innerHeight }
       : undefined
   );
 
+  // Mouse tracking for Flow biome
+  const mousePos = useMousePosition();
+  const mouseForce = useMemo(() => {
+    if (biome.id !== 'flow' || !elementRef.current || !mousePos.isActive) {
+      return { x: 0, y: 0 };
+    }
+    const rect = elementRef.current.getBoundingClientRect();
+    return calculateMouseForce(mousePos, rect, 0.3, 400);
+  }, [biome.id, mousePos, elementRef.current]);
+
   // Combine all transforms
+  // For Flow: add mouse attraction transform
+  const flowTransform = biome.id === 'flow' && mouseForce.x !== 0
+    ? `translate(${mouseForce.x}px, ${mouseForce.y}px)`
+    : '';
+
+  // For Grid: prioritize drag transform over physics when dragging
+  const gridDragTransform = biome.id === 'grid' && drag.dragState.isDragging
+    ? drag.style.transform
+    : '';
+
   const combinedTransform = [
+    gridDragTransform || drag.style.transform, // Drag transform (only for Grid when dragging)
     hover.style.transform,
     scroll.style.transform,
-    physics.style.transform,
+    biome.id === 'grid' && !drag.dragState.isDragging ? physics.style.transform : '', // Physics only when not dragging (Grid)
+    biome.id !== 'grid' ? physics.style.transform : '', // Physics for non-Grid biomes
+    flowTransform,
   ]
     .filter(Boolean)
     .join(' ');
@@ -98,15 +127,31 @@ function InteractiveElement({ biome, index }: InteractiveElementProps) {
     alignItems: 'center',
     justifyContent: 'center',
     userSelect: 'none',
-    position: (drag.style.position as React.CSSProperties['position']) || 'relative',
+    position: 'relative', // Always relative for transform-based positioning
+  };
+
+  // Handle hover for Void biome physics reset
+  const handleMouseEnter = () => {
+    hover.handleMouseEnter();
+    if (biome.id === 'void' && physics.setIsHovered) {
+      physics.setIsHovered(true);
+    }
+  };
+
+  const handleMouseLeave = () => {
+    hover.handleMouseLeave();
+    if (biome.id === 'void' && physics.setIsHovered) {
+      physics.setIsHovered(false);
+    }
   };
 
   return (
     <div
+      ref={elementRef}
       className="interactive-element"
       style={combinedStyle}
-      onMouseEnter={hover.handleMouseEnter}
-      onMouseLeave={hover.handleMouseLeave}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
       onMouseDown={drag.handleMouseDown}
     >
       <div className="text-center">

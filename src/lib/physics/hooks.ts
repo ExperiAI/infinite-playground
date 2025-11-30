@@ -221,13 +221,16 @@ export function useBiomeDrag(
     };
   }, []);
 
+  // Use transforms instead of left/top to avoid conflicts with physics
+  const dragTransform = dragState.isDragging
+    ? `translate(${dragState.x}px, ${dragState.y}px)`
+    : '';
+
   return {
     dragState,
     handleMouseDown,
     style: {
-      position: dragState.isDragging ? 'relative' : 'static',
-      left: dragState.isDragging ? `${dragState.x}px` : undefined,
-      top: dragState.isDragging ? `${dragState.y}px` : undefined,
+      transform: dragTransform,
       cursor: dragConfig?.enabled ? (dragState.isDragging ? 'grabbing' : 'grab') : 'default',
     },
   };
@@ -285,6 +288,9 @@ export function useBiomePhysics(
   const animationFrameRef = useRef<number | undefined>(undefined);
   const lastTimeRef = useRef<number | undefined>(undefined);
 
+  // Track if element is being hovered (to prevent gravity accumulation in Void)
+  const isHoveredRef = useRef(false);
+
   useEffect(() => {
     if (!physicsConfig) return;
 
@@ -293,20 +299,35 @@ export function useBiomePhysics(
       lastTimeRef.current = Date.now();
     }
 
+    // For Void biome: reset position when not hovered to prevent drift
+    const shouldResetPosition = biome?.id === 'void' && !isHoveredRef.current;
+
     const animate = () => {
       const now = Date.now();
       const deltaTime = now - (lastTimeRef.current ?? now);
       lastTimeRef.current = now;
 
       setPhysicsState((prev) => {
+        // Reset position for Void when not hovered
+        if (shouldResetPosition && prev.position.y > 50) {
+          return {
+            ...prev,
+            position: { x: 0, y: 0 },
+            rotation: 0,
+            scale: 1,
+          };
+        }
+
         let newY = prev.position.y;
         let newX = prev.position.x;
         let newRotation = prev.rotation;
         let newScale = prev.scale;
 
-        // Apply gravity
+        // Apply gravity (but not during hover for Void to prevent accumulation)
         if (physicsConfig.gravity && physicsConfig.gravity !== 'none') {
-          newY = applyGravity(physicsConfig, prev.position.y, deltaTime, bounds);
+          if (biome?.id !== 'void' || !isHoveredRef.current) {
+            newY = applyGravity(physicsConfig, prev.position.y, deltaTime, bounds);
+          }
         }
 
         // Apply floaty
@@ -314,9 +335,20 @@ export function useBiomePhysics(
           newY = applyFloaty(physicsConfig, newY, deltaTime);
         }
 
-        // Apply glitchy
+        // Apply glitchy (reduced intensity for Void during hover)
+        const glitchIntensity = biome?.id === 'void' && isHoveredRef.current ? 0.05 : undefined;
+        const glitchConfig = glitchIntensity && physicsConfig.glitchy
+          ? {
+              ...physicsConfig,
+              glitchy: {
+                ...physicsConfig.glitchy,
+                intensity: glitchIntensity,
+                enabled: physicsConfig.glitchy.enabled ?? false,
+              },
+            }
+          : physicsConfig;
         const glitchResult = applyGlitchy(
-          physicsConfig,
+          glitchConfig,
           { x: newX, y: newY },
           newRotation,
           newScale,
@@ -345,7 +377,12 @@ export function useBiomePhysics(
         cancelAnimationFrame(animationFrameRef.current);
       }
     };
-  }, [physicsConfig, bounds]);
+  }, [physicsConfig, bounds, biome?.id]);
+
+  // Expose hover state tracking
+  const setIsHovered = useCallback((hovered: boolean) => {
+    isHoveredRef.current = hovered;
+  }, []);
 
   return {
     physicsState,
@@ -353,5 +390,6 @@ export function useBiomePhysics(
       transform: `translate(${physicsState.position.x}px, ${physicsState.position.y}px) rotate(${physicsState.rotation}deg) scale(${physicsState.scale})`,
       transition: physicsConfig?.glitchy?.enabled ? 'none' : 'transform 0.1s ease-out',
     },
+    setIsHovered,
   };
 }
